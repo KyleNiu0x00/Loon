@@ -1,0 +1,74 @@
+#!name=京东去广告与界面极致精简（Loon版）
+#!desc=由 JDPure.sgmodule v19 转换。保留京东/京东外卖核心去广告规则、响应脚本与 MITM。注意：Surge Map Local 本地响应未完全移植，详见说明。
+#!author=Hey-sayiwanna / Loon conversion
+#!loon_version=3.5.0(969)
+#!type=normal
+
+[Argument]
+顶栏保留特价 = switch,true,tag=顶栏保留特价,desc=开启后首页顶栏保留特价
+顶栏保留新品 = switch,false,tag=顶栏保留新品,desc=开启后首页顶栏显示新品
+我的保留钱包 = switch,false,tag=我的保留钱包,desc=开启后我的页面保留钱包栏
+
+[Rule]
+# 核心 API 网关仅阻断 443 非 HTTPS 长连接
+AND,((DOMAIN,api.m.jd.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
+AND,((DOMAIN,beta-api.m.jd.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
+# 阻断 QUIC 与京东 HTTPDNS
+AND,((DOMAIN-SUFFIX,jd.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,jddj.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,360buyimg.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,360buy.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,3.cn),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,jdcloud.com),(PROTOCOL,QUIC)),REJECT
+DOMAIN,dns.jd.com,REJECT
+DOMAIN,httpdns.jdcloud.com,REJECT
+IP-CIDR,101.124.19.122/32,REJECT,no-resolve
+IP-CIDR,103.224.222.208/32,REJECT,no-resolve
+IP-CIDR,106.39.206.21/32,REJECT,no-resolve
+IP-CIDR,106.39.206.25/32,REJECT,no-resolve
+IP-CIDR,106.39.206.70/32,REJECT,no-resolve
+IP-CIDR6,2402:db40:5100:1011::5/128,REJECT,no-resolve
+URL-REGEX,^https?:\/\/dns\.jd\.com\/,REJECT
+# 广告 DSP 与曝光追踪域名
+DOMAIN-SUFFIX,jddebug.com,REJECT
+DOMAIN-SUFFIX,jzt.jd.com,REJECT
+DOMAIN-SUFFIX,img-x.jd.com,REJECT
+DOMAIN-SUFFIX,c-nfa.jd.com,REJECT
+DOMAIN-SUFFIX,cm.jd.com,REJECT
+DOMAIN-SUFFIX,ad.3.cn,REJECT
+DOMAIN-SUFFIX,bdsp.x.jd.com,REJECT
+DOMAIN-SUFFIX,bdsp-x.jd.com,REJECT
+DOMAIN-SUFFIX,dsp-x.jd.com,REJECT
+DOMAIN-SUFFIX,jd.c-ptsp.com.cn,REJECT
+DOMAIN-SUFFIX,janapi.jd.com,REJECT
+# 京东业务域名直连
+DOMAIN-SUFFIX,jd.com,DIRECT
+DOMAIN-SUFFIX,jddj.com,DIRECT
+DOMAIN-SUFFIX,360buyimg.com,DIRECT
+DOMAIN-SUFFIX,360buy.com,DIRECT
+DOMAIN-SUFFIX,3.cn,DIRECT
+DOMAIN-SUFFIX,jdpay.com,DIRECT
+DOMAIN-SUFFIX,300hu.com,DIRECT
+DOMAIN-SUFFIX,healthjd.com,DIRECT
+DOMAIN-SUFFIX,jkcsjd.com,DIRECT
+DOMAIN-SUFFIX,jingxi.com,DIRECT
+
+[Rewrite]
+# 剥离原生网关响应加密协商头
+^https?:\/\/(?:api\.m\.jd\.com|beta-api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/ header-del j-e-c
+^https?:\/\/(?:api\.m\.jd\.com|beta-api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/ header-del J-E-C
+^https?:\/\/(?:api\.m\.jd\.com|beta-api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/ header-del j-e-h
+^https?:\/\/(?:api\.m\.jd\.com|beta-api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/ header-del J-E-H
+^https?:\/\/(?:api\.m\.jd\.com|beta-api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/ header-del available-dictionary
+^https?:\/\/(?:api\.m\.jd\.com|beta-api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/ header-del Available-Dictionary
+
+[Script]
+# 主接口净化脚本
+http-response ^https?:\/\/(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/(?:client\.action|api)?\?(?:[^#]*&)?functionId=(?:basicConfig|start|welcomeHome|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|hours_feeds_\d+|hours_feeds_page|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*|queryMessages\w*|accountButtonV714|msgConfig|cart|qryAppBabelFloors|queryUpgradeMultiTab|myjdSetBusiness|jdDiscoveryFloorWithList|videoHb_newCustomerHbLayer|hotSearchTerms|wareBusiness|queryWechatDomainActivity_jsf)(?:&|$) script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v18.js,requires-body=true,max-size=2097152,timeout=8,tag=JDPure-Core,argument=[{顶栏保留特价},{顶栏保留新品},{我的保留钱包}],enable=true
+# 京东设置页脚本
+http-request ^https?:\/\/pro\.m\.jd\.com\/jdpure\/ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v18.js,requires-body=true,max-size=65536,timeout=10,tag=JDPure-Settings,argument=[{顶栏保留特价},{顶栏保留新品},{我的保留钱包}],enable=true
+# 秒送购物页、新品页 H5 净化
+http-response ^https?:\/\/(?:pro|h5static)\.m\.jd\.com\/mall\/active\/(?:3qiRpDyYgnnYFbuzuTatBgbKdtFr|3ejBfFZtaQMQ4RYpBxHekmm9vyrs)\/ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v18.js,requires-body=true,max-size=2097152,timeout=8,tag=JDPure-H5,argument=[{顶栏保留特价},{顶栏保留新品},{我的保留钱包}],enable=true
+
+[MITM]
+hostname = api.m.jd.com, beta-api.m.jd.com, api-ai.jd.com, color.jddj.com, pro.m.jd.com, h5static.m.jd.com, storage.jd.com, storage.360buyimg.com, mars.jd.com, sh.jd.com, ccc-x.jd.com, uranus.jd.com, saturn.jd.com, perf.m.jd.com, perf-lite.m.jd.com, ex.m.jd.com, cactus.jd.com, h5speed.m.jd.com, cltm.jd.com, anti-sdk-report.m.jd.com, dsap.jd.com, mllog.jd.com, policy.jd.com, sgm-w.jd.com, talos-transfer.jd.com
